@@ -36,9 +36,9 @@ async def test_list_extractors():
 async def test_fetch_uses_matching_extractor(monkeypatch):
     seen = {}
 
-    async def run(url, ex):
-        seen["ex"] = ex.name
-        return {"total": 1, "items": [{"id": 1}]}
+    async def run(url, find):
+        seen["ex"] = find(url).name
+        return url, find(url).name, {"total": 1, "items": [{"id": 1}]}
 
     monkeypatch.setattr(browser, "run", run)
     err, text = await call("fetch", url="https://www.reddit.com/r/x/comments/1/t/", max_chars=1000)
@@ -46,6 +46,19 @@ async def test_fetch_uses_matching_extractor(monkeypatch):
     assert seen["ex"] == "reddit-thread"
     assert text == '[extractor: reddit-thread]\n{"total": 1}\n{"id": 1}'
 
+
+
+async def test_fetch_cleans_the_url_and_reports_where_it_landed(monkeypatch):
+    seen = {}
+
+    async def run(url, find):
+        seen["url"] = url
+        return "https://www.reddit.com/r/x/comments/1/t/", "reddit-thread", "# T"
+
+    monkeypatch.setattr(browser, "run", run)
+    err, text = await call("fetch", url="https://www.reddit.com/r/x/s/AbC?utm_source=share&utm_medium=web")
+    assert not err and seen["url"] == "https://www.reddit.com/r/x/s/AbC"
+    assert text == "[extractor: reddit-thread]\n[url: https://www.reddit.com/r/x/comments/1/t/]\n# T"
 
 async def test_browser_status_does_not_start_anything(monkeypatch):
     monkeypatch.setattr(chrome, "version", lambda: None)

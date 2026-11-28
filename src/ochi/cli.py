@@ -23,12 +23,13 @@ def main() -> None:
         path = asyncio.run(_once(browser.snapshot(args[1], config.home() / "snapshots")))
         print(f"saved {path}")
         return
-    url = args[0]
-    ex = extractors.find(url)
-    if ex is None:
+    url = urlguard.clean(args[0])
+    if extractors.find(url) is None:
         sys.exit("No extractor available (extractors/ folder empty?).")
-    print(f"[extractor: {ex.name}]")
-    result = asyncio.run(_once(browser.run(url, ex)))
+    final, name, result = asyncio.run(_once(browser.run(url, extractors.find)))
+    print(f"[extractor: {name}]")
+    if final != url:
+        print(f"[url: {final}]")
     print(browser.to_text(result, 200000))
 
 

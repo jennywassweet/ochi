@@ -8,7 +8,7 @@ from pathlib import Path
 from playwright.async_api import Browser, BrowserContext, async_playwright
 from playwright.async_api import Error as PlaywrightError
 
-from . import chrome
+from . import chrome, urlguard
 from .extractors import Extractor
 
 # one Playwright driver and CDP connection per event loop, reused across tool calls
@@ -47,17 +47,49 @@ async def _context(browser: Browser) -> BrowserContext:
     return browser.contexts[0] if browser.contexts else await browser.new_context()
 
 
-async def run(url: str, extractor: Extractor, timeout_ms: int = 30000):
-    """Open url in a new tab, run the extractor, close the tab, return its result."""
+async def run(url: str, find_extractor, timeout_ms: int = 30000) -> tuple[str, str, object]:
+    """Open url in a new tab, run the extractor for the URL it ended up at, close the tab.
+
+    The extractor is chosen after redirects (a share link /s/… lands on a thread), and the final URL
+    passes urlguard again and loses its tracking params. Returns (final url, extractor name, result).
+    """
     page = await (await _context(await connect())).new_page()
+    went = []  # main-frame navigations, redirects included
+    page.on("request", lambda r: r.is_navigation_request() and r.frame == page.main_frame and went.append(r.url))
     try:
-        await page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
-        if extractor.wait:
+        try:
+            await page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+        except PlaywrightError:
+            for u in went[1:]:  # a refused redirect explains a failed load better than net::ERR_…
+                urlguard.check(u)
+            raise
+        for attempt in range(3):
+            final = urlguard.clean(page.url)
+            if page.url != url:  # callers check the url they pass; a redirect must not go where ochi would not
+                urlguard.check(final)
+            if final != page.url:  # same page, no reload: extractors read location
+                await page.evaluate("u => history.replaceState(history.state, '', u)", final)
+            extractor = find_extractor(final)
+            if extractor is None:
+                raise RuntimeError("No extractor available (extractors/ folder empty?).")
+            if extractor.wait:
+                try:
+                    await page.wait_for_selector(extractor.wait, timeout=timeout_ms)
+                except Exception:  # noqa: BLE001
+                    pass  # extractor gets a chance anyway; it reports what it sees
             try:
-                await page.wait_for_selector(extractor.wait, timeout=timeout_ms)
-            except Exception:  # noqa: BLE001
-                pass  # extractor gets a chance anyway; it reports what it sees
-        return await _wrap_and_eval(page, extractor)
+                return final, extractor.name, await _wrap_and_eval(page, extractor)
+            except PlaywrightError as e:
+                # the page went on by itself (a script redirect, a site's own check reloading it): read where it lands
+                if "Execution context was destroyed" not in e.message or attempt == 2:
+                    raise
+                left = page.url  # still the old one for a moment: wait for the new page, not just any load state
+                try:
+                    await page.wait_for_url(lambda u, left=left: u != left, wait_until="domcontentloaded",
+                                            timeout=5000)
+                except PlaywrightError:  # reloaded at the same URL
+                    await page.wait_for_load_state("domcontentloaded", timeout=timeout_ms)
+        raise AssertionError("unreachable")
     finally:
         await page.close()  # only our tab: the browser is the user's
 

@@ -53,8 +53,10 @@ async def test_ensure_launches_and_reuses_browser(tmp_path, monkeypatch):
 
         # one CDP connection serves every call
         first = await browser.connect()
-        text = await browser.run("data:text/html,<title>T</title><main><p>Hello ochi</p></main>",
-                                 extractors.find("https://example.com/"))
+        generic = extractors.find("https://example.com/")
+        _, name, text = await browser.run("data:text/html,<title>T</title><main><p>Hello ochi</p></main>",
+                                          lambda url: generic)
+        assert name == "generic"
         assert "# T" in text and "Hello ochi" in text
         tabs = await browser.tabs()
         assert tabs and [t["index"] for t in tabs] == list(range(len(tabs)))

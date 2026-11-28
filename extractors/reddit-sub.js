@@ -2,14 +2,14 @@
 // @name        reddit-sub
 // @match       https://www.reddit.com/r/*
 // @match       https://old.reddit.com/r/*
+// @require     lib/fetch-json.js
 // @description Subreddit feed (hot/new/top as in the URL): posts with score, comments, link — via Reddit's .json view
 // ==/Extractor==
 
 async function extract() {
   // thread pages are handled by reddit-thread; here: listing
   const path = location.pathname.replace(/\/$/, '');
-  const data = await (await fetch(`${path}.json?limit=40&raw_json=1${location.search.replace('?', '&')}`,
-                                  { credentials: 'include' })).json();
+  const data = await ochiFetchJson(`${path}.json?limit=40&raw_json=1${location.search.replace('?', '&')}`, 'reddit.com');
   const posts = (data.data?.children || []).filter(c => c.kind === 't3').map(c => c.data);
   const lines = [`# r/${posts[0]?.subreddit || path.split('/')[2]} — ${location.href}`];
   for (const p of posts) {

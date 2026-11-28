@@ -15,7 +15,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 from ochi import extractors
-from ochi.browser import wrap
+from ochi.browser import page_error, wrap
 
 pytestmark = pytest.mark.browser
 
@@ -39,16 +39,17 @@ def browser():
 
 @pytest.fixture
 def site(browser):
-    """A page whose network is answered only by `routes` (url regex -> (content_type, body | callable))."""
+    """A page whose network is answered only by `routes`: (url regex, content_type, body | callable[, status])."""
     context = browser.new_context()
     routes, requests = [], []
 
     def handle(route):
         url = route.request.url
         requests.append(url)
-        for pattern, ctype, body in routes:
+        for pattern, ctype, body, *status in routes:
             if re.search(pattern, url):
-                return route.fulfill(status=200, content_type=ctype, body=body(url) if callable(body) else body)
+                return route.fulfill(status=status[0] if status else 200, content_type=ctype,
+                                     body=body(url) if callable(body) else body)
         return route.fulfill(status=404, body="not found")
 
     context.route("**/*", handle)
@@ -104,6 +105,30 @@ def test_reddit_sub(site):
                         lines[2])
     assert any("/r/vinyl/new.json?limit=40&raw_json=1&t=week" in u for u in site.requests)
 
+
+
+LOGIN_WALL = "<!doctype html><html><head><title>reddit.com: Log in</title></head><body>log in</body></html>"
+
+
+@pytest.mark.parametrize(("status", "expect"), [
+    (200, 'an HTML page ("reddit.com: Log in") instead of JSON (HTTP 200) — probably a login or block page'),
+    (403, "(HTTP 403) — not logged in in the ochi browser, or access is blocked"),
+    (429, "(HTTP 429) — rate-limited"),
+])
+@pytest.mark.parametrize("url", ["https://www.reddit.com/r/vinyl/comments/abc/t/", "https://www.reddit.com/r/vinyl/"])
+def test_reddit_html_instead_of_json_is_explained(site, url, status, expect):
+    site.routes += [(r"\.json", HTML, LOGIN_WALL, status), ("reddit.com", HTML, "<html><body>page</body></html>")]
+    with pytest.raises(PlaywrightError) as e:
+        run(site, url)
+    msg = page_error(e.value.message)
+    assert msg.startswith("reddit.com returned ") and expect in msg, msg
+    assert "Unexpected token" not in msg and msg.endswith("log in there if needed, then retry.")
+
+
+def test_page_error_strips_stack_and_ignores_foreign_errors():
+    raw = "Page.evaluate: Error: ochi: x returned an error\n    at eval (eval at evaluate (:370:30))\n    at U (<x>)"
+    assert page_error(raw) == "x returned an error"
+    assert page_error("Page.evaluate: TypeError: Cannot read properties of undefined") is None
 
 SELLER = "https://www.discogs.com/seller/shopper/profile?format=Vinyl&ochi_pages=1"
 

@@ -20,3 +20,7 @@ snapshot (user id, username, cart, wantlist) before committing.
 - `discogs-release-sellers.html`: `https://www.discogs.com/sell/release/13844130`, 2026-10-18; only the listings
   table kept, scripts and images removed, seller names replaced by `seller1…`. Sellers in EUR and USD, two
   without shipping to the buyer, one with a free-shipping threshold.
+- `youtube-watch.html`: synthetic watch page: `ytInitialPlayerResponse` (three caption tracks: manual de, manual en,
+  auto-generated en), a stand-in `#movie_player` that requests its track from `/api/timedtext` the way the real
+  player does, and the "Show transcript" button with the panel's 2026-11 segment markup.
+- `youtube-timedtext-en.json3.json`: synthetic `/api/timedtext?…&fmt=json3` response (`events[].segs[].utf8`).

@@ -30,6 +30,8 @@ async def fetch(url: str, max_chars: int = 40000) -> str:
     Discogs marketplace URLs (seller shops, /shop/list, sellers of a release) accept extra params:
     ochi_max=<price>, ochi_max_total=<price+shipping>, ochi_min_media / ochi_min_sleeve=<M|NM|VG+|VG|G+|G>,
     ochi_sort=price|total, ochi_fields=<comma list>, ochi_pages=<n>; combine them with the site's own filters.
+    YouTube videos come with description and transcript (spoken language by default):
+    ochi_lang=<code> picks another caption track, ochi_transcript=0 skips the transcript.
     """
     url = urlguard.clean(url)
     urlguard.check(url)

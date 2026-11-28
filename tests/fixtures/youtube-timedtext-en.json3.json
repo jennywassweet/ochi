@@ -1,0 +1,8 @@
+{"wireMagic": "pb3", "events": [
+  {"tStartMs": 0, "dDurationMs": 1000},
+  {"tStartMs": 1200, "dDurationMs": 3000, "segs": [{"utf8": "Hello and"}, {"utf8": " welcome."}]},
+  {"tStartMs": 5000, "dDurationMs": 3000, "segs": [{"utf8": "Today:\npressings."}]},
+  {"tStartMs": 8000, "dDurationMs": 100, "segs": [{"utf8": "\n"}]},
+  {"tStartMs": 61000, "dDurationMs": 3000, "segs": [{"utf8": "Now vinyl."}]},
+  {"tStartMs": 3725000, "dDurationMs": 3000, "segs": [{"utf8": "An hour in."}]}
+]}

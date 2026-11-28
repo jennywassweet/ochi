@@ -130,6 +130,75 @@ def test_page_error_strips_stack_and_ignores_foreign_errors():
     assert page_error(raw) == "x returned an error"
     assert page_error("Page.evaluate: TypeError: Cannot read properties of undefined") is None
 
+
+YT = "https://www.youtube.com/watch?v=vid00000001"
+
+
+@pytest.fixture
+def youtube(site):
+    """A watch page; captions answer only when asked for in json3 with the player's pot token."""
+    page = (FIXTURES / "youtube-watch.html").read_text(encoding="utf-8")
+    captions = (FIXTURES / "youtube-timedtext-en.json3.json").read_text(encoding="utf-8")
+
+    def timedtext(url):
+        q = parse_qs(urlsplit(url).query)
+        return captions if q.get("fmt") == ["json3"] and "pot" in q else ""
+
+    site.routes += [("/api/timedtext", JSON, timedtext), ("youtube.com/watch", HTML, lambda url: site.page_html)]
+    site.page_html = page
+    return site
+
+
+def test_youtube_reads_meta_description_and_the_spoken_language_transcript(youtube):
+    lines = run(youtube, YT).splitlines()
+    assert lines[:8] == [
+        "# A talk about pressings",
+        "Some Channel · 2026-01-02 · 1:35 · 12,345 views",
+        YT,
+        "",
+        "## Description",
+        "What makes a good pressing.",
+        "",
+        "0:00 Intro",
+    ]
+    assert lines[9:] == [
+        "",
+        "## Transcript (en) — other tracks: de; en, auto-generated",  # manual en beats asr en
+        "[0:01] Hello and welcome. Today: pressings.",
+        "[1:01] Now vinyl.",
+        "[1:02:05] An hour in.",
+    ]
+    tt = [u for u in youtube.requests if "/api/timedtext" in u]
+    assert "lang=en" in tt[0] and "kind=asr" not in tt[0]
+
+
+def test_youtube_ochi_lang_and_skipping_the_transcript(youtube):
+    text = run(youtube, YT + "&ochi_lang=de")
+    assert "## Transcript (de) — other tracks: en, auto-generated; en" in text
+    assert any("lang=de" in u and "fmt=json3" in u for u in youtube.requests)
+    text = run(youtube, YT + "&ochi_lang=fr")
+    assert "## Transcript (en; no fr track)" in text
+    text = run(youtube, YT + "&ochi_transcript=0")
+    assert text.endswith("1:00 Vinyl") and "Transcript" not in text
+
+
+def test_youtube_without_an_auto_track_takes_the_players_default(youtube):
+    youtube.page_html = youtube.page_html.replace('"languageCode": "en", "kind": "asr"', '"languageCode": "de"')
+    assert "## Transcript (en) — other tracks: de; de" in run(youtube, YT)
+
+
+def test_youtube_falls_back_to_the_transcript_panel(youtube):
+    youtube.page_html = youtube.page_html.replace("&pot=TOKEN", "")  # a player request the extractor can't reuse
+    lines = run(youtube, YT).splitlines()
+    assert lines[-3:] == ["## Transcript (from the transcript panel, language as YouTube shows it) — other tracks: "
+                          "de; en, auto-generated", "[0:00] Panel line one.", "[0:45] Panel line two."]
+
+
+def test_youtube_without_captions(youtube):
+    no_captions = r'"captions": \{.*?"defaultAudioTrackIndex": 0\}\}'
+    youtube.page_html = re.sub(no_captions, '"x": 0', youtube.page_html, flags=re.S)
+    assert run(youtube, YT).endswith("## Transcript\n(this video has no captions)")
+
 SELLER = "https://www.discogs.com/seller/shopper/profile?format=Vinyl&ochi_pages=1"
 
 

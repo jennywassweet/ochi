@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- synthetic: the parts of a YouTube watch page the youtube extractor reads; the player is a stand-in that,
+     like the real one, requests its caption track from /api/timedtext (with a pot token) when one is set -->
+<html><head><title>Test video - YouTube</title>
+<script>
+var ytInitialPlayerResponse = {
+  "playabilityStatus": {"status": "OK"},
+  "videoDetails": {"videoId": "vid00000001", "title": "A talk about pressings", "author": "Some Channel",
+                   "lengthSeconds": "95", "viewCount": "12345", "isLiveContent": false,
+                   "shortDescription": "What makes a good pressing.\n\n0:00 Intro\n1:00 Vinyl"},
+  "microformat": {"playerMicroformatRenderer": {"publishDate": "2026-01-02T10:00:00-08:00"}},
+  "captions": {"playerCaptionsTracklistRenderer": {"captionTracks": [
+    {"baseUrl": "/api/timedtext?v=vid00000001&lang=de", "languageCode": "de", "vssId": ".de"},
+    {"baseUrl": "/api/timedtext?v=vid00000001&lang=en&kind=asr", "languageCode": "en", "kind": "asr", "vssId": "a.en"},
+    {"baseUrl": "/api/timedtext?v=vid00000001&lang=en", "languageCode": "en", "vssId": ".en"}
+  ], "audioTracks": [{"captionTrackIndices": [0, 1, 2], "defaultCaptionTrackIndex": 2}], "defaultAudioTrackIndex": 0}}
+};
+</script></head>
+<body>
+<div id="movie_player"><video></video></div>
+<ytd-video-description-transcript-section-renderer><button>Show transcript</button></ytd-video-description-transcript-section-renderer>
+<div id="panel"></div>
+<script>
+  const player = document.getElementById('movie_player');
+  let current = null;
+  player.getPlayerResponse = () => ytInitialPlayerResponse;
+  player.loadModule = () => {};
+  player.unloadModule = () => { current = null; };
+  player.getOption = (mod, what) => what === 'track' ? current
+    : ytInitialPlayerResponse.captions.playerCaptionsTracklistRenderer.captionTracks.map(t => ({languageCode: t.languageCode, kind: t.kind}));
+  player.setOption = (mod, what, track) => {
+    current = track;
+    fetch(`/api/timedtext?v=vid00000001&lang=${track.languageCode}${track.kind ? '&kind=' + track.kind : ''}&pot=TOKEN&fmt=srv3&c=WEB`);
+  };
+  // the transcript panel, as YouTube renders it (2026-11 markup)
+  document.querySelector('button').addEventListener('click', () => setTimeout(() => {
+    document.getElementById('panel').innerHTML = [['0:00', 'Panel line one.'], ['0:45', 'Panel line two.']].map(([ts, text]) =>
+      `<transcript-segment-view-model class="ytwTranscriptSegmentViewModelHost"><div aria-hidden="true" class="ytwTranscriptSegmentViewModelTimestamp">${ts}</div><div class="ytwTranscriptSegmentViewModelTimestampA11yLabel">x</div><span class="ytAttributedStringHost" role="text">${text}</span></transcript-segment-view-model>`).join('');
+  }, 100));
+</script>
+</body></html>

@@ -85,6 +85,7 @@ sites ochi may open (see Security). ochi reads `ochi.toml` once at start: restar
 | `discogs-market` | seller shops, `/shop/list`, sellers of a release | listings one per line; filters below |
 | `discogs-release` | `/release/…` | have/want, rating, last sold, low / median / high price paid |
 | `reddit-sub`, `reddit-thread` | subreddit feeds, threads | posts with score and comments; comment tree |
+| `youtube` | `/watch?v=…` (and `youtu.be/…`, which redirects there) | title, channel, date, length, views, description, transcript with timestamps |
 | `generic` | anything else | the article (news, blogs, wikis) or the page's main text, see below |
 
 ## The generic extractor
@@ -137,6 +138,15 @@ Prices are shown as the seller lists them; `ochi_max`, `ochi_max_total`, `ochi_s
 `shipping: "?"` means Discogs doesn't show shipping to your country for that item (check the seller's terms);
 `free_over` is the seller's free-shipping threshold, when they have one. Example:
 `https://www.discogs.com/seller/SELLER/profile?style=Psychedelic+Rock&format=Vinyl&ochi_min_media=VG%2B&ochi_sort=total`
+
+`youtube` reads the transcript in the language spoken in the video (a manual caption track before the
+auto-generated one) and names the other tracks. Captions come through YouTube's own player in the ochi browser,
+as when you switch them on; if that fails, from the "Show transcript" panel (in the language YouTube picks).
+
+| param | effect |
+|---|---|
+| `ochi_lang=en` | this caption track instead (falls back to the spoken language and says so) |
+| `ochi_transcript=0` | no transcript: metadata and description only |
 
 ## Development
 

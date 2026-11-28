@@ -10,7 +10,8 @@ from . import config
 _LOCAL_SUFFIXES = (".localhost", ".local", ".internal", ".lan", ".home.arpa")
 
 # query params that only track where a link came from; dropped before a page is opened or read
-TRACKING = ("utm_*", "share_id", "rdt", "fbclid", "gclid", "dclid", "msclkid", "yclid", "igshid", "mc_cid", "mc_eid")
+TRACKING = ("utm_*", "share_id", "rdt", "si", "fbclid", "gclid", "dclid", "msclkid", "yclid", "igshid",
+            "mc_cid", "mc_eid")
 
 
 def clean(url: str) -> str:

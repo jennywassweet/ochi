@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from playwright.async_api import Browser, BrowserContext, async_playwright
+from playwright.async_api import Error as PlaywrightError
 
 from . import chrome
 from .extractors import Extractor
@@ -101,7 +102,20 @@ def wrap(code: str) -> str:
 
 async def _wrap_and_eval(page, extractor: Extractor):
     """Run the extractor's code in the page and return extract()'s result."""
-    return await page.evaluate(wrap(extractor.code))
+    try:
+        return await page.evaluate(wrap(extractor.code))
+    except PlaywrightError as e:
+        if (msg := page_error(e.message)) is not None:
+            raise RuntimeError(msg) from None
+        raise
+
+
+def page_error(message: str) -> str | None:
+    """An extractor's own `ochi: …` error from a Playwright message, without the JS stack; else None."""
+    _, sep, rest = message.partition("Error: ochi: ")
+    if not sep:
+        return None
+    return rest.split("\n    at ", 1)[0].strip()
 
 
 async def tabs() -> list[dict]:

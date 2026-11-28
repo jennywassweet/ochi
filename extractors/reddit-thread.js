@@ -2,12 +2,13 @@
 // @name        reddit-thread
 // @match       https://www.reddit.com/r/*/comments/*
 // @match       https://old.reddit.com/r/*/comments/*
+// @require     lib/fetch-json.js
 // @description Reddit thread: post + comment tree via Reddit's own .json view
 // ==/Extractor==
 
 async function extract() {
   const path = location.pathname.replace(/\/$/, '');
-  const data = await (await fetch(`${path}.json?limit=500&raw_json=1`, { credentials: 'include' })).json();
+  const data = await ochiFetchJson(`${path}.json?limit=500&raw_json=1`, 'reddit.com');
   const post = data[0].data.children[0].data;
   const out = [
     `# ${post.title}`,

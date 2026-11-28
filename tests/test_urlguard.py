@@ -64,3 +64,16 @@ def test_deny_wins(tmp_path, monkeypatch):
     urlguard.check("https://shop.example.com/")
     with pytest.raises(ValueError, match="deny"):
         urlguard.check("https://bank.example.com/")
+
+
+@pytest.mark.parametrize(("url", "clean"), [
+    ("https://www.reddit.com/r/v/comments/1/t/?share_id=Ab1&utm_content=2&utm_medium=android_app&utm_source=share",
+     "https://www.reddit.com/r/v/comments/1/t/"),
+    ("https://www.reddit.com/r/v/?rdt=51234", "https://www.reddit.com/r/v/"),
+    ("https://a.test/p?q=x%20y&fbclid=1&sort=new#c3", "https://a.test/p?q=x%20y&sort=new#c3"),
+    ("https://a.test/p?utm%5Fsource=x&ochi_max=20", "https://a.test/p?ochi_max=20"),
+    ("https://a.test/p?utmost=1&share=1", "https://a.test/p?utmost=1&share=1"),  # only exact keys / utm_*
+    ("https://a.test/p", "https://a.test/p"),
+])
+def test_clean_drops_tracking_params_only(url, clean):
+    assert urlguard.clean(url) == clean

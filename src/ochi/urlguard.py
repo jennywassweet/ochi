@@ -3,11 +3,24 @@ from __future__ import annotations
 
 import fnmatch
 import ipaddress
-from urllib.parse import urlsplit
+from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
 from . import config
 
 _LOCAL_SUFFIXES = (".localhost", ".local", ".internal", ".lan", ".home.arpa")
+
+# query params that only track where a link came from; dropped before a page is opened or read
+TRACKING = ("utm_*", "share_id", "rdt", "fbclid", "gclid", "dclid", "msclkid", "yclid", "igshid", "mc_cid", "mc_eid")
+
+
+def clean(url: str) -> str:
+    """url without tracking params (TRACKING); everything else, its order and encoding, kept as is."""
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    kept = [p for p in parts.query.split("&")
+            if p and not any(fnmatch.fnmatchcase(unquote_plus(p.split("=", 1)[0]), t) for t in TRACKING)]
+    return urlunsplit(parts._replace(query="&".join(kept)))
 
 
 def is_private(host: str) -> bool:

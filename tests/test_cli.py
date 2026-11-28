@@ -29,8 +29,8 @@ def test_no_extractor(monkeypatch, tmp_path):
 
 
 def test_fetch_prints_extractor_and_result(monkeypatch, capsys):
-    async def run(url, ex):
-        return f"{ex.name} read {url} 📌"
+    async def run(url, find):
+        return url, find(url).name, f"{find(url).name} read {url} 📌"
 
     monkeypatch.setattr(browser, "run", run)
     run_cli(monkeypatch, "https://example.com/")

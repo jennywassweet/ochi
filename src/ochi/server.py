@@ -31,12 +31,13 @@ async def fetch(url: str, max_chars: int = 40000) -> str:
     ochi_max=<price>, ochi_max_total=<price+shipping>, ochi_min_media / ochi_min_sleeve=<M|NM|VG+|VG|G+|G>,
     ochi_sort=price|total, ochi_fields=<comma list>, ochi_pages=<n>; combine them with the site's own filters.
     """
+    url = urlguard.clean(url)
     urlguard.check(url)
-    ex = extractors.find(url)
-    if ex is None:
+    if extractors.find(url) is None:
         return "No extractor available (extractors/ folder empty?)."
-    result = await browser.run(url, ex)
-    return f"[extractor: {ex.name}]\n" + browser.to_text(result, max_chars)
+    final, name, result = await browser.run(url, extractors.find)
+    moved = f"[url: {final}]\n" if final != url else ""
+    return f"[extractor: {name}]\n{moved}" + browser.to_text(result, max_chars)
 
 
 @mcp.tool()
